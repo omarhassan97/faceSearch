@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AttendSys</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+  header { background: #1e293b; padding: 16px 24px; border-bottom: 1px solid #334155; }
+  header h1 { font-size: 1.4rem; font-weight: 700; color: #38bdf8; letter-spacing: 0.05em; }
+  header p  { font-size: 0.8rem; color: #94a3b8; margin-top: 2px; }
+
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid #334155; background: #1e293b; overflow-x: auto; }
+  .tab  { padding: 12px 22px; cursor: pointer; font-size: 0.85rem; color: #94a3b8;
+          border-bottom: 2px solid transparent; transition: all .15s; white-space: nowrap; }
+  .tab:hover  { color: #e2e8f0; }
+  .tab.active { color: #38bdf8; border-bottom-color: #38bdf8; }
+
+  .panel { display: none; padding: 24px; max-width: 960px; }
+  .panel.active { display: block; }
+
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  h2   { font-size: 1rem; font-weight: 600; color: #cbd5e1; margin-bottom: 14px; }
+
+  label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 6px; }
+  input[type=text], input[type=date] {
+    width: 100%; padding: 8px 12px; border-radius: 6px;
+    border: 1px solid #334155; background: #0f172a; color: #e2e8f0;
+    font-size: 0.85rem; margin-bottom: 12px;
+  }
+
+  /* File picker */
+  .file-btn-wrap { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .file-btn { padding: 8px 18px; border-radius: 6px; border: 1px solid #334155; cursor: pointer;
+              font-size: 0.85rem; background: #0f172a; color: #94a3b8; transition: border-color .15s; }
+  .file-btn:hover { border-color: #38bdf8; color: #e2e8f0; }
+  .file-label { font-size: 0.82rem; color: #64748b; }
+  input[type=file] { display: none; }
+
+  /* Action buttons */
+  button { padding: 8px 18px; border-radius: 6px; border: none; cursor: pointer;
+           font-size: 0.85rem; font-weight: 600; transition: opacity .15s; }
+  button:hover    { opacity: .85; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-primary { background: #0ea5e9; color: #fff; }
+  .btn-danger  { background: #ef4444; color: #fff; }
+  .btn-green   { background: #22c55e; color: #fff; }
+  .btn-ghost   { background: transparent; color: #94a3b8; border: 1px solid #334155; }
+  .btn-ghost:hover { color: #e2e8f0; border-color: #64748b; }
+
+  .status { font-size: 0.8rem; margin-top: 10px; padding: 8px 12px; border-radius: 6px;
+            background: #0f172a; color: #94a3b8; min-height: 36px; }
+  .status.ok  { color: #4ade80; }
+  .status.err { color: #f87171; }
+
+  /* ── Live camera ─────────────────────────────────── */
+  .camera-wrap { position: relative; display: inline-block; max-width: 100%; }
+  #videoEl { display: block; border-radius: 6px; max-width: 100%; background: #000; }
+  #overlayCanvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+  .cam-controls { display: flex; gap: 10px; margin-bottom: 14px; }
+  #detectionList { margin-top: 10px; font-size: 0.82rem; color: #94a3b8; }
+
+  /* ── Photo upload ─────────────────────────────────── */
+  #uploadPreview { max-width: 420px; max-height: 320px; border-radius: 8px;
+                   display: none; margin-top: 12px; border: 1px solid #334155; }
+  .det-names { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .det-name-box {
+    padding: 14px 28px; border-radius: 8px; font-size: 1.3rem; font-weight: 700;
+    letter-spacing: 0.02em; border: 2px solid;
+  }
+  .det-name-box.known   { background: #052e16; border-color: #22c55e; color: #4ade80; }
+  .det-name-box.unknown { background: #1c1917; border-color: #64748b; color: #94a3b8; }
+
+  /* ── Dashboard ────────────────────────────────────── */
+  .person-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+  .person-card {
+    background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+    padding: 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    transition: border-color .15s;
+  }
+  .person-card:hover { border-color: #475569; }
+  .person-thumb {
+    width: 80px; height: 80px; border-radius: 50%; object-fit: cover;
+    background: #1e293b; border: 2px solid #334155;
+  }
+  .person-thumb-placeholder {
+    width: 80px; height: 80px; border-radius: 50%; background: #1e293b;
+    border: 2px solid #334155; display: flex; align-items: center; justify-content: center;
+    font-size: 2rem; color: #475569;
+  }
+  .person-card-name { font-size: 0.85rem; font-weight: 600; color: #e2e8f0;
+                      text-align: center; word-break: break-word; }
+  .person-card .btn-danger { font-size: 0.75rem; padding: 5px 12px; }
+  #dashboardEmpty { color: #64748b; font-size: 0.85rem; }
+
+  /* ── Attendance log ───────────────────────────────── */
+  .att-header { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 0; }
+  .att-header > div { flex: 1; min-width: 160px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 12px; }
+  th { text-align: left; padding: 8px 12px; background: #0f172a; color: #94a3b8; border-bottom: 1px solid #334155; }
+  td { padding: 8px 12px; border-bottom: 1px solid #1e293b; color: #e2e8f0; }
+  tr:last-child td { border-bottom: none; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; }
+  .badge-present { background: #166534; color: #4ade80; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Attendance System</h1>
+  <p>Automatic attendance via face recognition</p>
+</header>
+
+<div class="tabs">
+  <div class="tab active"  onclick="switchTab('camera')">Live Camera</div>
+  <div class="tab"         onclick="switchTab('upload')">Photo Upload</div>
+  <div class="tab"         onclick="switchTab('register')">Register Person</div>
+  <div class="tab"         onclick="switchTab('dashboard')">Dashboard</div>
+  <div class="tab"         onclick="switchTab('attendance')">Attendance Log</div>
+</div>
+
+<!-- ===== LIVE CAMERA ===== -->
+<div id="panel-camera" class="panel active">
+  <div class="card">
+    <h2>Live Camera Recognition</h2>
+    <div class="cam-controls">
+      <button class="btn-primary" id="startBtn" onclick="startCamera()">Start Camera</button>
+      <button class="btn-danger"  id="stopBtn"  onclick="stopCamera()" disabled>Stop Camera</button>
+    </div>
+    <div class="camera-wrap">
+      <video id="videoEl" width="640" height="480" autoplay muted playsinline></video>
+      <canvas id="overlayCanvas" width="640" height="480"></canvas>
+    </div>
+    <canvas id="captureCanvas" width="640" height="480" style="display:none;"></canvas>
+    <div id="detectionList">Camera not started.</div>
+  </div>
+</div>
+
+<!-- ===== PHOTO UPLOAD ===== -->
+<div id="panel-upload" class="panel">
+  <div class="card">
+    <h2>Recognize from Photo</h2>
+    <div class="file-btn-wrap">
+      <label class="file-btn" for="uploadFile">Choose Image</label>
+      <span class="file-label" id="uploadFileLabel">No image selected</span>
+      <input type="file" id="uploadFile" accept="image/*" onchange="onUploadFileChange(event)">
+    </div>
+    <button class="btn-primary" onclick="recognizeUpload()">Recognize</button>
+    <img id="uploadPreview" alt="preview">
+    <div class="det-names" id="uploadResult"></div>
+  </div>
+</div>
+
+<!-- ===== REGISTER ===== -->
+<div id="panel-register" class="panel">
+  <div class="card">
+    <h2>Register New Person</h2>
+    <label>Full Name</label>
+    <input type="text" id="regName" placeholder="e.g. Alice Smith">
+    <label>Photos (upload multiple for better accuracy)</label>
+    <div class="file-btn-wrap">
+      <label class="file-btn" for="regFiles">Choose Photos</label>
+      <span class="file-label" id="regFilesLabel">No files selected</span>
+      <input type="file" id="regFiles" accept="image/*" multiple onchange="onRegFilesChange(event)">
+    </div>
+    <button class="btn-green" onclick="registerPerson()">Register</button>
+    <div id="regStatus" class="status"></div>
+  </div>
+</div>
+
+<!-- ===== DASHBOARD ===== -->
+<div id="panel-dashboard" class="panel">
+  <div class="card">
+    <h2>Registered People</h2>
+    <p id="dashboardEmpty" style="display:none">No people registered yet.</p>
+    <div class="person-grid" id="personGrid"></div>
+  </div>
+</div>
+
+<!-- ===== ATTENDANCE LOG ===== -->
+<div id="panel-attendance" class="panel">
+  <div class="card">
+    <h2>Attendance Log</h2>
+    <div class="att-header">
+      <div>
+        <label>Date</label>
+        <input type="date" id="attDate" style="margin-bottom:0">
+      </div>
+      <button class="btn-primary" onclick="loadAttendance()">Load</button>
+      <button class="btn-danger"  onclick="clearAttendance()">Clear Day</button>
+    </div>
+    <div id="attResult"></div>
+  </div>
+</div>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────────────────
+const TAB_NAMES = ['camera','upload','register','dashboard','attendance'];
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', TAB_NAMES[i] === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'dashboard') loadDashboard();
+}
+
+// Set attendance date to today
+document.getElementById('attDate').valueAsDate = new Date();
+
+// ── Live Camera ────────────────────────────────────────────────────────────
+let stream = null, ws = null, inflight = false, frameInterval = null;
+
+async function startCamera() {
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: true }); }
+  catch (e) { alert('Camera access denied: ' + e.message); return; }
+
+  const video = document.getElementById('videoEl');
+  video.srcObject = stream;
+  await video.play();
+  video.addEventListener('loadedmetadata', () => {
+    const oc = document.getElementById('overlayCanvas');
+    const cc = document.getElementById('captureCanvas');
+    oc.width = cc.width = video.videoWidth;
+    oc.height = cc.height = video.videoHeight;
+  }, { once: true });
+
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws/stream`);
+  ws.onmessage = handleWSMessage;
+  ws.onerror = () => { document.getElementById('detectionList').textContent = 'WebSocket error.'; };
+
+  frameInterval = setInterval(sendFrame, 200);
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('stopBtn').disabled = false;
+  document.getElementById('detectionList').textContent = 'Connecting...';
+}
+
+function stopCamera() {
+  clearInterval(frameInterval);
+  if (ws) { ws.close(); ws = null; }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  document.getElementById('videoEl').srcObject = null;
+  document.getElementById('overlayCanvas').getContext('2d')
+    .clearRect(0, 0, 9999, 9999);
+  document.getElementById('detectionList').textContent = 'Camera stopped.';
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('stopBtn').disabled = true;
+  inflight = false;
+}
+
+function sendFrame() {
+  if (inflight || !ws || ws.readyState !== WebSocket.OPEN) return;
+  const video = document.getElementById('videoEl');
+  if (video.readyState < 2) return;
+  const canvas = document.getElementById('captureCanvas');
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  inflight = true;
+  ws.send(JSON.stringify({ frame: canvas.toDataURL('image/jpeg', 0.7) }));
+}
+
+function handleWSMessage(evt) {
+  inflight = false;
+  let data; try { data = JSON.parse(evt.data); } catch { return; }
+  if (data.error) { document.getElementById('detectionList').textContent = 'Error: ' + data.error; return; }
+  const dets = data.detections || [];
+  drawBoxes(dets);
+  document.getElementById('detectionList').textContent =
+    dets.length ? 'Detected: ' + dets.map(d => d.name).join(', ') : 'No faces detected.';
+}
+
+function drawBoxes(dets) {
+  const canvas = document.getElementById('overlayCanvas');
+  const video  = document.getElementById('videoEl');
+  canvas.style.width  = video.clientWidth  + 'px';
+  canvas.style.height = video.clientHeight + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const sx = canvas.width  / (video.videoWidth  || canvas.width);
+  const sy = canvas.height / (video.videoHeight || canvas.height);
+  for (const d of dets) {
+    const [x1, y1, x2, y2] = d.bbox;
+    const known = d.name !== 'Unknown';
+    ctx.strokeStyle = known ? '#22c55e' : '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x1*sx, y1*sy, (x2-x1)*sx, (y2-y1)*sy);
+    ctx.fillStyle = known ? '#22c55e' : '#ef4444';
+    ctx.font = 'bold 14px system-ui';
+    ctx.fillText(d.name, x1*sx + 4, y1*sy - 6);
+  }
+}
+
+// ── Photo Upload ──────────────────────────────────────────────────────────
+function onUploadFileChange(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  document.getElementById('uploadFileLabel').textContent = 'Image selected';
+  const img = document.getElementById('uploadPreview');
+  img.src = URL.createObjectURL(file);
+  img.style.display = 'block';
+  document.getElementById('uploadResult').innerHTML = '';
+}
+
+async function recognizeUpload() {
+  const file = document.getElementById('uploadFile').files[0];
+  if (!file) { alert('Please select an image first.'); return; }
+  const form = new FormData();
+  form.append('file', file);
+  const res  = await fetch('/api/recognize', { method: 'POST', body: form });
+  const data = await res.json();
+  const el   = document.getElementById('uploadResult');
+  if (!res.ok) { el.innerHTML = `<span style="color:#f87171">${data.detail}</span>`; return; }
+  if (!data.detections.length) {
+    el.innerHTML = '<div class="det-name-box unknown">No faces detected</div>';
+    return;
+  }
+  el.innerHTML = data.detections.map(d => {
+    const cls = d.name !== 'Unknown' ? 'known' : 'unknown';
+    return `<div class="det-name-box ${cls}">${d.name}</div>`;
+  }).join('');
+}
+
+// ── Register ───────────────────────────────────────────────────────────────
+function onRegFilesChange(evt) {
+  const n = evt.target.files.length;
+  document.getElementById('regFilesLabel').textContent =
+    n ? `${n} file${n > 1 ? 's' : ''} selected` : 'No files selected';
+}
+
+async function registerPerson() {
+  const name  = document.getElementById('regName').value.trim();
+  const files = document.getElementById('regFiles').files;
+  const status = document.getElementById('regStatus');
+  if (!name)          { status.textContent = 'Please enter a name.'; status.className = 'status err'; return; }
+  if (!files.length)  { status.textContent = 'Please select at least one photo.'; status.className = 'status err'; return; }
+
+  status.textContent = 'Registering...'; status.className = 'status';
+  const form = new FormData();
+  for (const f of files) form.append('files', f);
+
+  const res  = await fetch(`/api/register/${encodeURIComponent(name)}`, { method: 'POST', body: form });
+  const data = await res.json();
+  if (!res.ok) {
+    status.textContent = 'Error: ' + data.detail; status.className = 'status err';
+  } else {
+    status.textContent = `Registered "${data.name}" with ${data.images_processed} image(s).`;
+    status.className = 'status ok';
+    document.getElementById('regName').value = '';
+    document.getElementById('regFiles').value = '';
+    document.getElementById('regFilesLabel').textContent = 'No files selected';
+  }
+}
+
+// ── Dashboard ──────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const grid  = document.getElementById('personGrid');
+  const empty = document.getElementById('dashboardEmpty');
+  grid.innerHTML = '';
+  const res  = await fetch('/api/persons');
+  const data = await res.json();
+  const names = data.persons || [];
+  empty.style.display = names.length ? 'none' : 'block';
+  for (const name of names) {
+    const card = document.createElement('div');
+    card.className = 'person-card';
+    card.id = `card-${CSS.escape(name)}`;
+
+    const thumbURL = `/api/persons/${encodeURIComponent(name)}/thumbnail`;
+    const imgEl = document.createElement('img');
+    imgEl.className = 'person-thumb';
+    imgEl.alt = name;
+    imgEl.onerror = function() {
+      this.outerHTML = `<div class="person-thumb-placeholder">👤</div>`;
+    };
+    imgEl.src = thumbURL;
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'person-card-name';
+    nameEl.textContent = name.replace(/_/g, ' ');
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn-danger';
+    delBtn.textContent = 'Delete';
+    delBtn.onclick = () => deletePerson(name);
+
+    card.append(imgEl, nameEl, delBtn);
+    grid.appendChild(card);
+  }
+}
+
+async function deletePerson(name) {
+  if (!confirm(`Remove "${name.replace(/_/g, ' ')}" from the recognition system?\n\nTheir photos will be kept.`)) return;
+  const res  = await fetch(`/api/persons/${encodeURIComponent(name)}`, { method: 'DELETE' });
+  const data = await res.json();
+  if (!res.ok) { alert('Error: ' + data.detail); return; }
+  const card = document.getElementById(`card-${CSS.escape(name)}`);
+  if (card) card.remove();
+  const grid = document.getElementById('personGrid');
+  if (!grid.children.length) document.getElementById('dashboardEmpty').style.display = 'block';
+}
+
+// ── Attendance Log ─────────────────────────────────────────────────────────
+async function loadAttendance() {
+  const date = document.getElementById('attDate').value;
+  if (!date) { alert('Please select a date.'); return; }
+  const res  = await fetch(`/api/attendance/${date}`);
+  const data = await res.json();
+  const el   = document.getElementById('attResult');
+  if (!res.ok) { el.innerHTML = `<span style="color:#f87171">${data.detail}</span>`; return; }
+  if (!data.records.length) {
+    el.innerHTML = '<p style="color:#94a3b8;margin-top:10px">No records for this date.</p>';
+    return;
+  }
+  el.innerHTML = `
+    <p style="font-size:.8rem;color:#64748b;margin-top:8px">${data.records.length} record(s)</p>
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th>Timestamp</th><th>Status</th></tr></thead>
+      <tbody>${data.records.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.name.replace(/_/g, ' ')}</td>
+          <td>${r.timestamp.replace('T', ' ')}</td>
+          <td><span class="badge badge-present">Present</span></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function clearAttendance() {
+  const date = document.getElementById('attDate').value;
+  if (!date) { alert('Please select a date.'); return; }
+  if (!confirm(`Clear all attendance records for ${date}?\nThis cannot be undone.`)) return;
+  const res  = await fetch(`/api/attendance/${date}`, { method: 'DELETE' });
+  const data = await res.json();
+  if (!res.ok) { alert('Error: ' + data.detail); return; }
+  document.getElementById('attResult').innerHTML =
+    '<p style="color:#94a3b8;margin-top:10px">Records cleared.</p>';
+}
+</script>
+</body>
+</html>
